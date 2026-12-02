@@ -1,0 +1,86 @@
+//! Advent of Code 2026, day 2.
+
+import std::list
+import std::option
+import std::string
+
+import aoc::kit
+
+/// The waypoint colors, in the order they repeat. The robot starts at red.
+const colors: List<String> = ["r", "o", "y", "g", "b", "v"]
+
+/// The program: each instruction as the index of its color in `colors`.
+fn parse(input: String) -> List<Int> {
+  input
+  |> string::trim
+  |> string::to_code_points
+  |> list::map(_, fn(color) {
+    option::expect(list::position(colors, fn(c) { c == color }), "not a waypoint color")
+  })
+}
+
+/// The distance from a waypoint of color `at` to the next one of color
+/// `next`: 1 to 6 steps, and 6 when the colors are the same.
+fn distance(at: Int, next: Int) -> Int {
+  (next - at + 5) % 6 + 1
+}
+
+/// Part 1: the total distance the robot travels.
+fn part1(input: String) -> Int {
+  let (_, total) = list::fold(parse(input), (0, 0), fn((at, total), next) {
+    (next, total + distance(at, next))
+  })
+  total
+}
+
+/// Part 2: the total distance when every move takes the color left in the
+/// program that is furthest ahead: the robot's own color (6), then the
+/// color before it (5), and so on down to the color after it (1).
+fn part2(input: String) -> Int {
+  let counts = list::fold(parse(input), [0, 0, 0, 0, 0, 0], fn(counts, color) {
+    list::set(counts, color, list::get_or(counts, color, 0) + 1)
+  })
+  fn walk(left: List<Int>, at: Int, total: Int) -> Int {
+    let furthest = list::range(0, 6)
+      |> list::map(_, fn(back) { (at - back + 6) % 6 })
+      |> list::find(_, fn(color) { list::get_or(left, color, 0) > 0 })
+    case furthest {
+      None => total
+      Some(next) => {
+        let fewer = list::set(left, next, list::get_or(left, next, 0) - 1)
+        walk(fewer, next, total + distance(at, next))
+      }
+    }
+  }
+  walk(counts, 0, 0)
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(2, part1, part2)
+}
+
+// `cheby test --module aoc::day02` checks the parts on the samples:
+// `inputs/day02.sample.txt`, and for part 2 `inputs/day02.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(2)
+  assert part1(sample) == 16
+}
+
+test "part 1 on the other examples" {
+  assert part1("roygbv") == 11
+  assert part1("vbgyor") == 30
+  assert part1("vvvvvv") == 35
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(2)
+  assert part2(sample) == 32
+}
+
+test "part 2 on the other examples" {
+  assert part2("vrvbvg") == 33
+  assert part2("groovyyoyo") == 55
+  assert part2("roygbvroygbvroygbv") == 103
+}
