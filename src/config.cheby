@@ -13,4 +13,4 @@ pub const days: Int = 12
 /// Code asks automated tools to say how to reach the person sending the
 /// requests, so replace `<your contact>` with your email or the URL of the
 /// repository with your solutions.
-pub const user_agent: String = "github.com/xikxp1/cheby_aoc_template by <your contact>"
+pub const user_agent: String = "github.com/xikxp1/cheby_aoc_template by <xikxp1@gmail.com>"

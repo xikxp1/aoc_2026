@@ -1,0 +1,54 @@
+//! Advent of Code 2026, day 1.
+
+import std::int
+import std::list
+import std::map
+
+import aoc::kit
+
+/// The container IDs, one per line.
+fn parse(input: String) -> List<Int> {
+  int::find_all(input)
+}
+
+/// Part 1: the product of the three IDs that appear most often.
+fn part1(input: String) -> Int {
+  input
+  |> parse
+  |> map::frequencies
+  |> map::to_list
+  |> list::sort_with(_, fn((_, count_a), (_, count_b)) { int::compare(count_b, count_a) })
+  |> list::take(_, 3)
+  |> list::map(_, fn((id, _)) { id })
+  |> list::product(_, 1)
+}
+
+/// Part 2.
+fn part2(input: String) -> Int {
+  input
+  |> parse
+  |> map::frequencies
+  |> map::to_list
+  |> list::sort_with(_, fn((_, count_a), (_, count_b)) { int::compare(count_a, count_b) })
+  |> list::take(_, 3)
+  |> list::map(_, fn((id, _)) { id })
+  |> list::product(_, 1)
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(1, part1, part2)
+}
+
+// `cheby test --module aoc::day01` checks the parts on the samples:
+// `inputs/day01.sample.txt`, and for part 2 `inputs/day01.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(1)
+  assert part1(sample) == 186276
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(1)
+  assert part2(sample) == 0
+}
