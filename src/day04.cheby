@@ -1,0 +1,66 @@
+//! Advent of Code 2026, day 4.
+
+import std::list
+import std::option
+import std::string
+
+import aoc::kit
+
+fn part1(input: String) -> Int {
+  input
+  |> string::lines
+  |> list::filter(_, fn(line) { line != "" })
+  |> list::map(_, fn(line) { instructions(string::to_graphemes(line)) })
+  |> list::sum(_, 0)
+}
+
+fn part2(input: String) -> Int {
+  input
+  |> string::lines
+  |> string::join(_, "")
+  |> string::to_graphemes
+  |> instructions
+}
+
+fn instructions(colors: List<String>) -> Int {
+  let length = list::length(colors)
+  list::range(1, length + 1)
+  |> list::find(_, repeats(colors, _))
+  |> option::unwrap_or(_, length)
+}
+
+fn repeats(colors: List<String>, period: Int) -> Bool {
+  fn step(index: Int, pattern: List<String>) -> Bool {
+    case list::get(colors, index) {
+      None => True
+      Some("?") => step(index + 1, pattern)
+      Some(color) => {
+        let at = index % period
+        case list::get_or(pattern, at, "?") {
+          "?" => step(index + 1, list::set(pattern, at, color))
+          known when known == color => step(index + 1, pattern)
+          _ => False
+        }
+      }
+    }
+  }
+  step(0, list::map(list::range(0, period), fn(_) { "?" }))
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(4, part1, part2)
+}
+
+// `cheby test --module aoc::day04` checks the parts on the samples:
+// `inputs/day04.sample.txt`, and for part 2 `inputs/day04.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(4)
+  assert part1(sample) == 16
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(4)
+  assert part2(sample) == 16
+}
