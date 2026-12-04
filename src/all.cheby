@@ -3,8 +3,9 @@
 
 import aoc::day01
 import aoc::day02
+import aoc::day03
 import aoc::kit
 
 fn main() -> Result<Nil, kit::Error> {
-  kit::run_all([kit::entry(1, day01::main), kit::entry(2, day02::main)])
+  kit::run_all([kit::entry(1, day01::main), kit::entry(2, day02::main), kit::entry(3, day03::main)])
 }

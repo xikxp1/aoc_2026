@@ -1,0 +1,57 @@
+//! Advent of Code 2026, day 3.
+
+import std::list
+import std::set
+
+import aoc::grid
+import aoc::kit
+
+fn part1(input: String) -> Int {
+  let map = grid::parse(input)
+  let tree = fn(at) { grid::get(map, at) == Some("#") }
+  grid::find_all(map, "#")
+  |> list::map(_, fn((x, y)) {
+    list::range(1, map.width)
+    |> list::count(_, fn(side) {
+      tree((x + side, y)) && tree((x, y + side)) && tree((x + side, y + side))
+    })
+  })
+  |> list::sum(_, 0)
+}
+
+fn part2(input: String) -> Int {
+  let trees = grid::find_all(grid::parse(input), "#")
+  let planted = set::from_list(trees)
+  let edges = list::fold(list::pairs(trees), 0, fn(total, (p, q)) {
+    total + squares_beside(planted, p, q)
+  })
+  edges / 4
+}
+
+fn squares_beside(planted: set::Set<(Int, Int)>, p: (Int, Int), q: (Int, Int)) -> Int {
+  let (px, py) = p
+  let (qx, qy) = q
+  let (dx, dy) = (py - qy, qx - px)
+  list::count([1, -1], fn(side) {
+    set::contains(planted, (px + side * dx, py + side * dy))
+      && set::contains(planted, (qx + side * dx, qy + side * dy))
+  })
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(3, part1, part2)
+}
+
+// `cheby test --module aoc::day03` checks the parts on the samples:
+// `inputs/day03.sample.txt`, and for part 2 `inputs/day03.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(3)
+  assert part1(sample) == 1
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(3)
+  assert part2(sample) == 1
+}
