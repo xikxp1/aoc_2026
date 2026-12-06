@@ -1,0 +1,97 @@
+//! Advent of Code 2026, day 5.
+
+import std::function
+import std::int
+import std::list
+import std::map
+import std::result
+import std::set
+import std::string
+
+import aoc::kit
+import aoc::search
+
+fn part1(input: String) -> Int {
+  let buttons = parse(input)
+  set::from_list([0])
+  |> function::iterate(_, 3, fn(shown) {
+    shown
+    |> set::to_list
+    |> list::flat_map(_, fn(value) { list::map(buttons, fn(press) { press(value) }) })
+    |> set::from_list
+    |> set::union(_, shown)
+  })
+  |> set::sum(_, 0)
+}
+
+fn part2(input: String) -> Int {
+  let buttons = parse(input)
+  search::bfs(0, fn(value) {
+    buttons
+    |> list::map(_, fn(press) { press(value) })
+    |> list::filter(_, fn(next) { next <= 9999 })
+  })
+  |> map::keys
+  |> list::sum(_, 0)
+}
+
+fn parse(input: String) -> List<fn(Int) -> Int> {
+  input
+  |> string::split(_, " ")
+  |> list::map(_, string::trim)
+  |> list::filter(_, fn(label) { label != "" })
+  |> list::map(_, button)
+}
+
+fn button(label: String) -> fn(Int) -> Int {
+  let name = label
+    |> string::drop_start(_, 1)
+    |> string::drop_end(_, 1)
+  case name {
+    "oct" => octal
+    "bksp" => fn(value) { value / 10 }
+    _ => case string::split_once(name, "->") {
+      Some((from, to)) => fn(value) { digits(string::replace(int::show(value), from, to)) }
+      None => case string::first(name) {
+        Some("*") => {
+          let factor = digits(string::drop_start(name, 1))
+          fn(value) { value * factor }
+        }
+        Some("/") => {
+          let divisor = digits(string::drop_start(name, 1))
+          fn(value) { value / divisor }
+        }
+        _ => fn(value) { digits(int::show(value) + name) }
+      }
+    }
+  }
+}
+
+fn digits(text: String) -> Int {
+  result::expect(int::parse(text), "not a number")
+}
+
+fn octal(value: Int) -> Int {
+  case value < 8 {
+    True => value
+    False => octal(value / 8) * 10 + value % 8
+  }
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(5, part1, part2)
+}
+
+// `cheby test --module aoc::day05` checks the parts on the samples:
+// `inputs/day05.sample.txt`, and for part 2 `inputs/day05.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(5)
+  assert part1(sample) == 4268
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(5)
+  assert part2(sample) == 35332647
+}
