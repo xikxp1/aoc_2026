@@ -1,0 +1,99 @@
+//! Advent of Code 2026, day 6.
+
+import std::int
+import std::list
+import std::map
+import std::option
+import std::set
+import std::string
+
+import aoc::kit
+import aoc::search
+
+fn part1(input: String, _on_sample: Bool) -> Int {
+  let (spots, side) = layout(parse(input))
+  spots
+  |> map::to_list
+  |> list::find(_, fn((_, spot)) { spot == (side / 2, side / 2) })
+  |> option::expect(_, "no light in the middle")
+  |> fn((light, _)) { light }
+}
+
+fn part2(input: String, on_sample: Bool) -> String {
+  let (anchors, target) = case on_sample {
+    True => ([(1, (11, 20)), (2, (10, 22)), (3, (12, 20))], 7)
+    False => ([(1, (47, 30)), (2, (29, 59)), (3, (56, 35))], 2026)
+  }
+  let (spots, _) = layout(parse(input))
+  let at = fn(light) { option::expect(map::get(spots, light), "no such light") }
+  let assert [(id1, (w1x, w1y)), (id2, (w2x, w2y)), (id3, (w3x, w3y))] = anchors
+  let (p1x, p1y) = at(id1)
+  let (p2x, p2y) = at(id2)
+  let (p3x, p3y) = at(id3)
+  let (tx, ty) = at(target)
+  // Write the target's offset from light 1 as a * (2 - 1) + b * (3 - 1) in the
+  // grid, then take the same sum of the placed offsets. The sums are scaled
+  // by the determinant to stay in whole numbers.
+  let (ux, uy, vx, vy, dx, dy) = (p2x - p1x, p2y - p1y, p3x - p1x, p3y - p1y, tx - p1x, ty - p1y)
+  let det = ux * vy - vx * uy
+  let a = vy * dx - vx * dy
+  let b = ux * dy - uy * dx
+  let x = w1x + (a * (w2x - w1x) + b * (w3x - w1x)) / det
+  let y = w1y + (a * (w2y - w1y) + b * (w3y - w1y)) / det
+  "{x},{y}"
+}
+
+fn layout(wires: map::Map<Int, set::Set<Int>>) -> (map::Map<Int, (Int, Int)>, Int) {
+  let corners = wires
+    |> map::to_list
+    |> list::filter(_, fn((_, next)) { set::size(next) == 2 })
+    |> list::map(_, fn((light, _)) { light })
+  let steps = fn(start) {
+    search::bfs(start, fn(light) { set::to_list(map::get_or(wires, light, set::new())) })
+  }
+  let corner = option::expect(list::first(corners), "no corner")
+  let from_corner = steps(corner)
+  let side = option::expect(list::max(map::values(from_corner)), "no lights") / 2
+  let next_corner = corners
+    |> list::find(_, fn(light) { map::get(from_corner, light) == Some(side) })
+    |> option::expect(_, "no corner along an edge")
+  let from_next = steps(next_corner)
+  let spots = map::map_values(from_corner, fn(light, near) {
+    let far = map::get_or(from_next, light, 0)
+    ((near - far + side) / 2, (near + far - side) / 2)
+  })
+  (spots, side)
+}
+
+fn parse(input: String) -> map::Map<Int, set::Set<Int>> {
+  input
+  |> string::lines
+  |> list::map(_, int::find_all)
+  |> list::flat_map(_, fn(ids) {
+    case ids {
+      [light, ..others] => list::flat_map(others, fn(other) { [(light, other), (other, light)] })
+      [] => []
+    }
+  })
+  |> list::fold(_, map::new(), fn(wires, (from, to)) {
+    map::upsert(wires, from, fn(old) { set::insert(option::unwrap_or(old, set::new()), to) })
+  })
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run_with(6, part1, part2)
+}
+
+// `cheby test --module aoc::day06` checks the parts on the samples:
+// `inputs/day06.sample.txt`, and for part 2 `inputs/day06.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(6)
+  assert part1(sample, True) == 6
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(6)
+  assert part2(sample, True) == "12,22"
+}
