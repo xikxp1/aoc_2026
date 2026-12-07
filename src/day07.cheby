@@ -1,0 +1,97 @@
+//! Advent of Code 2026, day 7.
+
+import std::int
+import std::list
+import std::map
+import std::option
+import std::string
+
+import aoc::kit
+
+// An instruction is a linear equation: the sum of its locations, each times
+// its coefficient, equals a constant. It is a map from a location's name to
+// the coefficient, and the keys "x" and "y" hold the constant's coordinates.
+type Equation = map::Map<String, Int>
+
+type Solved = map::Map<String, Equation>
+
+fn part1(solved: Solved) -> String {
+  locate(solved, "SHOVEL")
+}
+
+fn part2(solved: Solved) -> String {
+  locate(solved, "X")
+}
+
+fn locate(solved: Solved, name: String) -> String {
+  let row = option::expect(map::get(solved, name), "{name} is not located")
+  let scale = map::get_or(row, name, 0)
+  let x = map::get_or(row, "x", 0) / scale
+  let y = map::get_or(row, "y", 0) / scale
+  "{x},{y}"
+}
+
+// Gaussian elimination: each solved row is kept under the one location that
+// no other row mentions.
+fn parse(input: String, _on_sample: Bool) -> Solved {
+  input
+  |> string::lines
+  |> list::map(_, equation)
+  |> list::fold(_, map::new(), fn(solved, new) {
+    let reduced = map::fold(solved, new, fn(left, name, row) { eliminate(left, row, name) })
+    case list::find(map::keys(reduced), fn(key) { key != "x" && key != "y" }) {
+      Some(name) => solved
+        |> map::map_values(_, fn(_, row) { eliminate(row, reduced, name) })
+        |> map::insert(_, name, reduced)
+      None => solved
+    }
+  })
+}
+
+fn eliminate(from: Equation, row: Equation, name: String) -> Equation {
+  let factor = map::get_or(from, name, 0)
+  guard factor != 0 else {
+    from
+  }
+  let scale = map::get_or(row, name, 0)
+  let combined = from
+    |> map::map_values(_, fn(_, c) { c * scale })
+    |> map::fold(row, _, fn(sum, key, c) { add(sum, key, -c * factor) })
+    |> map::filter(_, fn(_, c) { c != 0 })
+  let divisor = list::fold(map::values(combined), 0, int::gcd)
+  map::map_values(combined, fn(_, c) { c / divisor })
+}
+
+fn equation(line: String) -> Equation {
+  let terms = case string::split(line, " ") {
+    [name, "is", "at", spot] => [(name, 1), ..constant(spot)]
+    [name, "is", offset, "from", base] => [(name, 1), (base, -1), ..constant(offset)]
+    [name, "is", "between", left, "and", right] => [(name, 2), (left, -1), (right, -1)]
+    _ => panic as "not an instruction: {line}"
+  }
+  terms
+  |> list::fold(_, map::new(), fn(sum, (key, c)) { add(sum, key, c) })
+  |> map::filter(_, fn(_, c) { c != 0 })
+}
+
+fn constant(text: String) -> List<(String, Int)> {
+  let assert [x, y] = int::find_all(text)
+  [("x", x), ("y", y)]
+}
+
+fn add(sum: Equation, key: String, c: Int) -> Equation {
+  map::upsert(sum, key, fn(old) { option::unwrap_or(old, 0) + c })
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run_parsed(7, parse, part1, part2)
+}
+
+// `cheby test --module aoc::day07` checks the parts on the samples:
+// `inputs/day07.sample.txt`, and for part 2 `inputs/day07.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(7)
+  assert part1(parse(sample, True)) == "10185,13797"
+}
