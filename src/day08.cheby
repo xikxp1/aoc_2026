@@ -1,0 +1,60 @@
+//! Advent of Code 2026, day 8.
+
+import std::int
+import std::list
+import std::string
+
+import aoc::kit
+
+fn part1(input: String) -> String {
+  password(input, 0)
+}
+
+fn part2(input: String) -> String {
+  password(input, 100_000_000_000_000)
+}
+
+fn password(input: String, shift: Int) -> String {
+  let assert [first, ..] = string::lines(input)
+  let seed = string::drop_start(first, 6)
+  let assert [start, length] = int::find_all(input)
+  let from = start - 1 + shift
+  list::range(from, from + length)
+  |> list::map(_, fn(at) { letter(seed, at) })
+  |> string::join(_, "")
+}
+
+fn letter(seed: String, at: Int) -> String {
+  let size = string::length(seed)
+  case at < size {
+    True => string::slice(seed, at, at + 1)
+    False => letter(seed, source(at - size, 1))
+  }
+}
+
+// Step n appends n letters, the letters at n - 1 to 2n - 2 counted from 0,
+// in reverse order.
+fn source(offset: Int, step: Int) -> Int {
+  case offset < step {
+    True => 2 * step - 2 - offset
+    False => source(offset - step, step + 1)
+  }
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(8, part1, part2)
+}
+
+// `cheby test --module aoc::day08` checks the parts on the samples:
+// `inputs/day08.sample.txt`, and for part 2 `inputs/day08.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(8)
+  assert part1(sample) == "dceacbed"
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(8)
+  assert part2(sample) == "edebcaac"
+}

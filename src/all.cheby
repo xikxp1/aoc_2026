@@ -8,6 +8,7 @@ import aoc::day04
 import aoc::day05
 import aoc::day06
 import aoc::day07
+import aoc::day08
 import aoc::kit
 
 fn main() -> Result<Nil, kit::Error> {
@@ -19,5 +20,6 @@ fn main() -> Result<Nil, kit::Error> {
     kit::entry(5, day05::main),
     kit::entry(6, day06::main),
     kit::entry(7, day07::main),
+    kit::entry(8, day08::main),
   ])
 }
