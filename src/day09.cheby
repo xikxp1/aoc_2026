@@ -1,0 +1,208 @@
+//! Advent of Code 2026, day 9.
+
+import std::function
+import std::list
+import std::map
+import std::option
+import std::set
+
+import aoc::grid
+import aoc::kit
+
+type Domains = map::Map<(Int, Int), Int>
+
+// A shape's sides are bits, clockwise from up as in grid::directions4.
+const shapes: List<(String, Int, Int)> = [
+  ("|", 0b0101, 2),
+  ("-", 0b1010, 3),
+  ("F", 0b0110, 5),
+  ("7", 0b1100, 7),
+  ("L", 0b0011, 11),
+  ("J", 0b1001, 13),
+]
+
+fn part1(input: String) -> Int {
+  input
+  |> grid::parse
+  |> initial
+  |> function::fixpoint(_, narrow)
+  |> map::fold(_, 0, fn(total, (x, y), mask) {
+    case list::find(list::enumerate(shapes), fn((index, _)) { mask == 1 << index }) {
+      Some((_, (_, _, cost))) => total + print_time((x, y), cost)
+      None => total
+    }
+  })
+}
+
+fn part2(input: String) -> Int {
+  let board = grid::parse(input)
+  let traces = board.cells
+    |> map::filter(_, fn(_, cell) { cell != "#" })
+    |> map::keys
+    |> set::from_list
+  let cells = set::to_list(traces)
+  let total = list::length(cells)
+  let fixed = board.cells
+    |> map::to_list
+    |> list::filter_map(_, fn((at, cell)) {
+      list::find(shapes, fn((name, _, _)) { name == cell })
+      |> option::map(_, fn((_, sides, _)) { (at, sides) })
+    })
+  let start = list::fold(fixed, Loop { edges: map::new(), ends: map::new(), links: 0, changed: False }, fn(state, (at, sides)) {
+    grid::directions4
+    |> list::enumerate
+    |> list::filter(_, fn((_, step)) { set::contains(traces, grid::add(at, step)) })
+    |> list::fold(_, state, fn(next, (side, step)) {
+      connect(next, total, at, grid::add(at, step), sides >> side & 1 == 1)
+    })
+  })
+  let done = settle(start, cells, traces, total)
+  list::fold(cells, 0, fn(sum, at) {
+    let sides = grid::directions4
+      |> list::enumerate
+      |> list::fold(_, 0, fn(mask, (side, step)) {
+        case map::get(done.edges, between(at, grid::add(at, step))) {
+          Some(True) => mask | 1 << side
+          _ => mask
+        }
+      })
+    let assert Some((_, _, cost)) = list::find(shapes, fn((_, other, _)) { other == sides })
+    sum + print_time(at, cost)
+  })
+}
+
+// Edges decided so far, keyed by `between`. `ends` maps each end of a chain
+// of traces to its other end, so no edge closes a loop before the last one.
+type Loop {
+  edges: map::Map<(Int, Int), Bool>,
+  ends: map::Map<(Int, Int), (Int, Int)>,
+  links: Int,
+  changed: Bool,
+}
+
+fn settle(state: Loop, cells: List<(Int, Int)>, traces: set::Set<(Int, Int)>, total: Int) -> Loop {
+  let next = list::fold(cells, Loop { ..state, changed: False }, fn(current, at) {
+    deduce(current, traces, total, at)
+  })
+  case next.changed {
+    True => settle(next, cells, traces, total)
+    False => next
+  }
+}
+
+fn deduce(state: Loop, traces: set::Set<(Int, Int)>, total: Int, at: (Int, Int)) -> Loop {
+  let sides = list::filter(grid::neighbours4(at), set::contains(traces, _))
+  let open = list::filter(sides, fn(to) { map::get(state.edges, between(at, to)) == None })
+  guard open != [] else {
+    state
+  }
+  let on = list::count(sides, fn(to) { map::get(state.edges, between(at, to)) == Some(True) })
+  let closes = fn(to) { map::get(state.ends, at) == Some(to) && state.links + 1 < total }
+  let free = list::count(open, fn(to) { !closes(to) })
+  open
+  |> list::filter_map(_, fn(to) {
+    case on == 2 || closes(to) {
+      True => Some((to, False))
+      False when on + free == 2 => Some((to, True))
+      False => None
+    }
+  })
+  |> list::fold(_, state, fn(next, (to, value)) { connect(next, total, at, to, value) })
+}
+
+fn connect(state: Loop, total: Int, a: (Int, Int), b: (Int, Int), value: Bool) -> Loop {
+  let key = between(a, b)
+  guard map::get(state.edges, key) == None else {
+    state
+  }
+  let edges = map::insert(state.edges, key, value)
+  guard value else {
+    Loop { ..state, edges, changed: True }
+  }
+  let end_a = map::get_or(state.ends, a, a)
+  let end_b = map::get_or(state.ends, b, b)
+  case end_a == b && state.links + 1 < total {
+    True => panic as "a loop closes early at {a}"
+    False => {
+      let ends = state.ends
+        |> map::insert(_, end_a, end_b)
+        |> map::insert(_, end_b, end_a)
+      Loop { edges, ends, links: state.links + 1, changed: True }
+    }
+  }
+}
+
+fn between(a: (Int, Int), b: (Int, Int)) -> (Int, Int) {
+  let (ax, ay) = a
+  let (bx, by) = b
+  (ax + bx, ay + by)
+}
+
+fn print_time(at: (Int, Int), cost: Int) -> Int {
+  let (x, y) = at
+  cost * (1 + y + 1000 * x)
+}
+
+// Each trace keeps a mask of the shapes it can still be; obstructions are left out.
+fn initial(board: grid::Grid) -> Domains {
+  map::fold(board.cells, map::new(), fn(found, at, cell) {
+    case cell {
+      "#" => found
+      "." => map::insert(found, at, (1 << list::length(shapes)) - 1)
+      _ => {
+        let assert Some((index, _)) = list::find(list::enumerate(shapes), fn((_, (name, _, _))) {
+          name == cell
+        })
+        map::insert(found, at, 1 << index)
+      }
+    }
+  })
+}
+
+fn narrow(domains: Domains) -> Domains {
+  map::map_values(domains, fn(at, mask) {
+    shapes
+    |> list::enumerate
+    |> list::fold(_, 0, fn(kept, (index, (_, sides, _))) {
+      case mask >> index & 1 == 1 && fits(domains, at, sides) {
+        True => kept | 1 << index
+        False => kept
+      }
+    })
+  })
+}
+
+fn fits(domains: Domains, at: (Int, Int), sides: Int) -> Bool {
+  grid::directions4
+  |> list::enumerate
+  |> list::all(_, fn((side, step)) {
+    let wanted = sides >> side & 1
+    let facing = (side + 2) % 4
+    case map::get(domains, grid::add(at, step)) {
+      None => wanted == 0
+      Some(mask) => shapes
+        |> list::enumerate
+        |> list::any(_, fn((index, (_, other, _))) {
+          mask >> index & 1 == 1 && other >> facing & 1 == wanted
+        })
+    }
+  })
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(9, part1, part2)
+}
+
+// `cheby test --module aoc::day09` checks the parts on the samples:
+// `inputs/day09.sample.txt`, and for part 2 `inputs/day09.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(9)
+  assert part1(sample) == 290521
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(9)
+  assert part2(sample) == 662985
+}
