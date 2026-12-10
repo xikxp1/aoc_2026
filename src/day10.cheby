@@ -1,0 +1,115 @@
+//! Advent of Code 2026, day 10.
+
+import std::heap
+import std::int
+import std::list
+import std::map
+import std::option
+import std::string
+
+import aoc::grid
+import aoc::kit
+import aoc::search
+
+fn part1(input: String) -> Int {
+  input
+  |> regions
+  |> list::map(_, fn(region) {
+    region
+    |> grid::find_all(_, "@")
+    |> list::map(_, fn(robot) {
+      let moves = search::bfs_to(robot, paths(region, _), fn(at) { grid::get(region, at) == Some("S") })
+      option::expect(moves, "a robot cannot reach a shelter")
+    })
+    |> list::sum(_, 0)
+  })
+  |> list::fold(_, 1, int::mul)
+}
+
+fn part2(input: String) -> Int {
+  input
+  |> regions
+  |> list::map(_, broadcast)
+  |> list::fold(_, 1, int::mul)
+}
+
+// Each robot is walled off with exactly one shelter, so no robot blocks another.
+fn regions(input: String) -> List<grid::Grid> {
+  input
+  |> string::lines
+  |> list::split_when(_, fn(line) { line == "" })
+  |> list::map(_, fn(rows) { grid::parse(string::join(rows, "\n")) })
+}
+
+fn paths(region: grid::Grid, at: (Int, Int)) -> List<(Int, Int)> {
+  list::filter(grid::neighbours4(at), fn(to) { is_open(region, to) })
+}
+
+fn is_open(region: grid::Grid, at: (Int, Int)) -> Bool {
+  case grid::get(region, at) {
+    Some("#") | None => False
+    Some(_) => True
+  }
+}
+
+// A* over the positions of all robots. No instruction brings the farthest
+// robot more than one step closer to its shelter, so its distance never
+// overestimates what is left.
+fn broadcast(region: grid::Grid) -> Int {
+  let distance = region
+    |> grid::find_all(_, "S")
+    |> list::fold(_, map::new(), fn(found, shelter) {
+      map::fold(search::bfs(shelter, paths(region, _)), found, map::insert)
+    })
+  let estimate = fn(robots: List<(Int, Int)>) -> Int {
+    list::fold(robots, 0, fn(farthest, at) {
+      int::max(farthest, option::expect(map::get(distance, at), "a robot cannot reach a shelter"))
+    })
+  }
+  fn walk(queue: heap::Heap<(Int, Int, List<(Int, Int)>)>, best: map::Map<List<(Int, Int)>, Int>) -> Int {
+    let assert Some(((_, moves, robots), rest)) = heap::pop(queue)
+    guard !list::all(robots, fn(at) { grid::get(region, at) == Some("S") }) else {
+      moves
+    }
+    guard map::get_or(best, robots, moves) >= moves else {
+      walk(rest, best)
+    }
+    let (next_queue, next_best) = list::fold(grid::directions4, (rest, best), fn((waiting, known), step) {
+      let moved = list::map(robots, fn(at) {
+        let to = grid::add(at, step)
+        case is_open(region, to) {
+          True => to
+          False => at
+        }
+      })
+      case map::get(known, moved) {
+        Some(earlier) when earlier <= moves + 1 => (waiting, known)
+        _ => (
+          heap::push(waiting, (moves + 1 + estimate(moved), moves + 1, moved)),
+          map::insert(known, moved, moves + 1),
+        )
+      }
+    })
+    walk(next_queue, next_best)
+  }
+  let start = grid::find_all(region, "@")
+  walk(heap::push(heap::new_min(), (estimate(start), 0, start)), map::from_list([(start, 0)]))
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(10, part1, part2)
+}
+
+// `cheby test --module aoc::day10` checks the parts on the samples:
+// `inputs/day10.sample.txt`, and for part 2 `inputs/day10.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(10)
+  assert part1(sample) == 48384
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(10)
+  assert part2(sample) == 21 * 16 * 34
+}
