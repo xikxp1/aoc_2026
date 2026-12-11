@@ -142,6 +142,8 @@ The standard library also has helpers that puzzles need often:
 
 ## Writing solutions in Cheby
 
+A coding agent starts from [AGENTS.md](AGENTS.md): what to read first, the commands for a day, and what to leave alone.
+
 [GUIDE.md](GUIDE.md) shows the patterns that puzzles need most often, each with code that runs: reading the input, counting groups, caching results by hand, merging ranges, working with bits, and searching. In short:
 
 - **Repeat with recursion.** Cheby has no loops. Use `list::fold`, `function::iterate`, or a local recursive `fn`.

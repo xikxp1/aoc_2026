@@ -45,7 +45,7 @@ fn main() -> Result<Nil, kit::Error> {
 
 test "part 1 on the sample" {
   let assert Ok(sample) = kit::sample(1)
-  assert part1(sample) == 186276
+  assert part1(sample) == 186_276
 }
 
 test "part 2 on the sample" {

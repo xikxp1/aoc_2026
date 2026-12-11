@@ -503,6 +503,10 @@ Each of these is a compile error, and this table saves you the round trip:
 | `list::get(xs, i).unwrap()`                  | `option::expect(list::get(xs, i), "why it is there")`, or `list::get_or(xs, i, 0)` for a default                    |
 | `file::read_text(path)`                      | `io::read_file(path)`: `std::io` reads and writes whole files                                                       |
 | A helper named `go`                          | `step` or `walk`; `go` is reserved                                                                                  |
+| `x if x > 3 =>` in an arm                    | A guard is `when`: `x when x > 3 =>`                                                                                |
+| `a <> b`, `int::to_string(n)`                | `a + b` joins strings, and `int::show(n)` gives the text of a number                                                |
+| `set::count(s)`, `list::sum(xs)`             | `set::size(s)`, since `count` takes a function, and `list::sum(xs, 0)`, since `sum` takes the value to start from   |
+| `panic("no path")`                           | `panic as "no path"`, and `todo as "part 2"` for code not written yet                                               |
 | `for`, `while`, `if`, `return`               | A fold or recursion, `case`, and `guard … else { … }`                                                               |
 
 One habit fails at run time instead: an `Int` holds 64 bits, and a result that does not fit stops the program with `integer overflow`. It never wraps around silently, so an answer that prints is not a wrapped one.

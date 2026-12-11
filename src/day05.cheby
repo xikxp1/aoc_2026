@@ -93,5 +93,5 @@ test "part 1 on the sample" {
 
 test "part 2 on the sample" {
   let assert Ok(sample) = kit::sample2(5)
-  assert part2(sample) == 35332647
+  assert part2(sample) == 35_332_647
 }

@@ -18,7 +18,9 @@ fn part1(input: String) -> Int {
     region
     |> grid::find_all(_, "@")
     |> list::map(_, fn(robot) {
-      let moves = search::bfs_to(robot, paths(region, _), fn(at) { grid::get(region, at) == Some("S") })
+      let moves = search::bfs_to(robot, paths(region, _), fn(at) {
+        grid::get(region, at) == Some("S")
+      })
       option::expect(moves, "a robot cannot reach a shelter")
     })
     |> list::sum(_, 0)
@@ -66,7 +68,10 @@ fn broadcast(region: grid::Grid) -> Int {
       int::max(farthest, option::expect(map::get(distance, at), "a robot cannot reach a shelter"))
     })
   }
-  fn walk(queue: heap::Heap<(Int, Int, List<(Int, Int)>)>, best: map::Map<List<(Int, Int)>, Int>) -> Int {
+  fn walk(
+    queue: heap::Heap<(Int, Int, List<(Int, Int)>)>,
+    best: map::Map<List<(Int, Int)>, Int>,
+  ) -> Int {
     let assert Some(((_, moves, robots), rest)) = heap::pop(queue)
     guard !list::all(robots, fn(at) { grid::get(region, at) == Some("S") }) else {
       moves
@@ -74,22 +79,23 @@ fn broadcast(region: grid::Grid) -> Int {
     guard map::get_or(best, robots, moves) >= moves else {
       walk(rest, best)
     }
-    let (next_queue, next_best) = list::fold(grid::directions4, (rest, best), fn((waiting, known), step) {
-      let moved = list::map(robots, fn(at) {
-        let to = grid::add(at, step)
-        case is_open(region, to) {
-          True => to
-          False => at
+    let (next_queue, next_best) =
+      list::fold(grid::directions4, (rest, best), fn((waiting, known), step) {
+        let moved = list::map(robots, fn(at) {
+          let to = grid::add(at, step)
+          case is_open(region, to) {
+            True => to
+            False => at
+          }
+        })
+        case map::get(known, moved) {
+          Some(earlier) when earlier <= moves + 1 => (waiting, known)
+          _ => (
+            heap::push(waiting, (moves + 1 + estimate(moved), moves + 1, moved)),
+            map::insert(known, moved, moves + 1),
+          )
         }
       })
-      case map::get(known, moved) {
-        Some(earlier) when earlier <= moves + 1 => (waiting, known)
-        _ => (
-          heap::push(waiting, (moves + 1 + estimate(moved), moves + 1, moved)),
-          map::insert(known, moved, moves + 1),
-        )
-      }
-    })
     walk(next_queue, next_best)
   }
   let start = grid::find_all(region, "@")
@@ -106,7 +112,7 @@ fn main() -> Result<Nil, kit::Error> {
 
 test "part 1 on the sample" {
   let assert Ok(sample) = kit::sample(10)
-  assert part1(sample) == 48384
+  assert part1(sample) == 48_384
 }
 
 test "part 2 on the sample" {

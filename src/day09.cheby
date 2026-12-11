@@ -48,14 +48,18 @@ fn part2(input: String) -> Int {
       list::find(shapes, fn((name, _, _)) { name == cell })
       |> option::map(_, fn((_, sides, _)) { (at, sides) })
     })
-  let start = list::fold(fixed, Loop { edges: map::new(), ends: map::new(), links: 0, changed: False }, fn(state, (at, sides)) {
-    grid::directions4
-    |> list::enumerate
-    |> list::filter(_, fn((_, step)) { set::contains(traces, grid::add(at, step)) })
-    |> list::fold(_, state, fn(next, (side, step)) {
-      connect(next, total, at, grid::add(at, step), sides >> side & 1 == 1)
-    })
-  })
+  let start = list::fold(
+    fixed,
+    Loop { edges: map::new(), ends: map::new(), links: 0, changed: False },
+    fn(state, (at, sides)) {
+      grid::directions4
+      |> list::enumerate
+      |> list::filter(_, fn((_, step)) { set::contains(traces, grid::add(at, step)) })
+      |> list::fold(_, state, fn(next, (side, step)) {
+        connect(next, total, at, grid::add(at, step), sides >> side & 1 == 1)
+      })
+    },
+  )
   let done = settle(start, cells, traces, total)
   list::fold(cells, 0, fn(sum, at) {
     let sides = grid::directions4
@@ -199,10 +203,10 @@ fn main() -> Result<Nil, kit::Error> {
 
 test "part 1 on the sample" {
   let assert Ok(sample) = kit::sample(9)
-  assert part1(sample) == 290521
+  assert part1(sample) == 290_521
 }
 
 test "part 2 on the sample" {
   let assert Ok(sample) = kit::sample2(9)
-  assert part2(sample) == 662985
+  assert part2(sample) == 662_985
 }
