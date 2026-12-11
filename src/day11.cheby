@@ -1,0 +1,127 @@
+//! Advent of Code 2026, day 11.
+
+import std::int
+import std::list
+import std::result
+import std::string
+
+import aoc::kit
+
+// An instruction runs when acc is within low..=high, then sets acc to
+// acc + value, or to value - acc.
+type Instruction {
+  adds: Bool,
+  value: Int,
+  low: Int,
+  high: Int,
+}
+
+const far: Int = 4_611_686_018_427_387_904
+
+fn part1(input: String) -> Int {
+  input
+  |> instructions
+  |> list::fold(_, 2026, execute)
+}
+
+// Walks back from 2026, keeping the accumulator values before each
+// instruction as ranges.
+fn part2(input: String) -> Int {
+  input
+  |> instructions
+  |> list::reverse
+  |> list::fold(_, [(2026, 2026)], undo)
+  |> list::map(_, fn((low, high)) { high - low + 1 })
+  |> list::sum(_, 0)
+}
+
+fn instructions(input: String) -> List<Instruction> {
+  list::map(string::lines(input), fn(line) {
+    let assert [_, _, left, op, right, ..condition] = string::split(line, " ")
+    let (low, high) = case condition {
+      [] => (-far, far)
+      ["if", "acc", "<", limit] => (-far, number(limit) - 1)
+      ["if", "acc", ">", limit] => (number(limit) + 1, far)
+      _ => panic as "not a condition: {line}"
+    }
+    case op {
+      "+" => Instruction { adds: True, value: number(right), low, high }
+      _ => Instruction { adds: False, value: number(left), low, high }
+    }
+  })
+}
+
+fn number(text: String) -> Int {
+  result::expect(int::parse(text), "not a number: {text}")
+}
+
+fn execute(acc: Int, step: Instruction) -> Int {
+  guard step.low <= acc && acc <= step.high else {
+    acc
+  }
+  case step.adds {
+    True => acc + step.value
+    False => step.value - acc
+  }
+}
+
+fn undo(targets: List<(Int, Int)>, step: Instruction) -> List<(Int, Int)> {
+  targets
+  |> list::flat_map(_, fn((from, to)) {
+    let (ran_from, ran_to) = case step.adds {
+      True => (from - step.value, to - step.value)
+      False => (step.value - to, step.value - from)
+    }
+    list::filter_map(
+      [
+        clip((ran_from, ran_to), (step.low, step.high)),
+        clip((from, to), (-far, step.low - 1)),
+        clip((from, to), (step.high + 1, far)),
+      ],
+      fn(range) { range },
+    )
+  })
+  |> merge
+}
+
+fn clip(range: (Int, Int), bounds: (Int, Int)) -> Option<(Int, Int)> {
+  let (from, to) = range
+  let (low, high) = bounds
+  let start = int::max(from, low)
+  let end = int::min(to, high)
+  case start <= end {
+    True => Some((start, end))
+    False => None
+  }
+}
+
+fn merge(ranges: List<(Int, Int)>) -> List<(Int, Int)> {
+  ranges
+  |> list::sort
+  |> list::fold(_, [], fn(merged, (low, high)) {
+    case list::last(merged) {
+      Some((first, last)) when low <= last + 1 => {
+        list::push(list::drop_last(merged, 1), (first, int::max(last, high)))
+      }
+      _ => list::push(merged, (low, high))
+    }
+  })
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run(11, part1, part2)
+}
+
+// `cheby test --module aoc::day11` checks the parts on the samples:
+// `inputs/day11.sample.txt`, and for part 2 `inputs/day11.sample2.txt`
+// when it exists. Put the puzzle's answers for the samples here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(11)
+  assert part1(sample) == 3545
+}
+
+test "part 2 on the sample" {
+  let assert Ok(sample) = kit::sample2(11)
+  assert part2(sample) == 40
+}
