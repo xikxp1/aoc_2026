@@ -1,0 +1,229 @@
+//! Advent of Code 2026, day 12, the last day. It has one part.
+
+import std::function
+import std::heap
+import std::int
+import std::list
+import std::map
+import std::string
+
+import aoc::kit
+import aoc::search
+
+type Room {
+  name: String,
+  layout: List<List<String>>,
+  walls: List<List<String>>,
+}
+
+// A block's ports: 0 to 3 are the middle doors of its north, south, west
+// and east sides, and 4 to 7 are any door of those sides.
+type Costs = List<List<Int>>
+
+const far: Int = 1_152_921_504_606_846_976
+
+const expansions: Int = 8
+
+fn part1(input: String) -> Int {
+  let rooms = parse(input)
+  let mundane = rooms
+    |> list::map(_, fn(room) { (room.name, door_costs(room.walls)) })
+    |> map::from_list
+  let top = function::iterate(mundane, expansions + 1, fn(costs) { deploy(rooms, costs) })
+  cost(map::get_or(top, "T", []), 6, 7)
+}
+
+fn parse(input: String) -> List<Room> {
+  input
+  |> string::lines
+  |> list::split_when(_, fn(line) { line == "" })
+  |> list::chunks(_, 3)
+  |> list::map(_, fn(chunk) {
+    let assert [[header], layout, walls] = chunk
+    Room {
+      name: string::slice(header, 6, 7),
+      layout: list::map(layout, string::to_code_points),
+      walls: list::map(walls, string::to_code_points),
+    }
+  })
+}
+
+fn door_costs(walls: List<List<String>>) -> Costs {
+  let size = list::length(walls)
+  let half = size / 2
+  let doors = [(0, half), (size - 1, half), (half, 0), (half, size - 1)]
+  let between = list::map(doors, fn(door) {
+    let distance = search::bfs(door, fn((r, c)) {
+      list::filter([(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)], fn((nr, nc)) {
+        at(walls, nr, nc, "#") == "."
+      })
+    })
+    list::map(doors, fn(other) { map::get_or(distance, other, far) })
+  })
+  list::map(list::range(0, 8), fn(from) {
+    list::map(list::range(0, 8), fn(to) { cost(between, from % 4, to % 4) })
+  })
+}
+
+fn deploy(rooms: List<Room>, costs: map::Map<String, Costs>) -> map::Map<String, Costs> {
+  rooms
+  |> list::map(_, fn(room) { (room.name, block_costs(room.layout, costs)) })
+  |> map::from_list
+}
+
+fn block_costs(layout: List<List<String>>, costs: map::Map<String, Costs>) -> Costs {
+  let size = list::length(layout)
+  let inner = list::map(layout, fn(row) {
+    list::map(row, fn(name) { map::get_or(costs, name, []) })
+  })
+  list::map(list::range(0, 8), fn(from) {
+    let reached = shortest(inner, size, from)
+    list::map(list::range(0, 8), fn(to) {
+      case from == to {
+        True => 0
+        False => arrive(inner, size, reached, from, to)
+      }
+    })
+  })
+}
+
+// A node is a side of one block of the layout, numbered
+// (row * size + col) * 4 + side. The result holds each node's distance from
+// the port `from` of the whole layout.
+fn shortest(inner: List<List<Costs>>, size: Int, from: Int) -> List<Int> {
+  let unreached = list::repeat(far, size * size * 4)
+  let (dist, queue) =
+    list::fold(entries(inner, size, from), (unreached, heap::new_min()), fn(state, (node, weight)) {
+      relax(state, node, weight)
+    })
+  settle(inner, size, dist, queue)
+}
+
+fn settle(
+  inner: List<List<Costs>>,
+  size: Int,
+  dist: List<Int>,
+  queue: heap::Heap<(Int, Int)>,
+) -> List<Int> {
+  case heap::pop(queue) {
+    None => dist
+    Some(((d, node), rest)) => case d > list::get_or(dist, node, far) {
+      True => settle(inner, size, dist, rest)
+      False => {
+        let (relaxed, queued) = expand(inner, size, node, d, (dist, rest))
+        settle(inner, size, relaxed, queued)
+      }
+    }
+  }
+}
+
+fn expand(
+  inner: List<List<Costs>>,
+  size: Int,
+  node: Int,
+  d: Int,
+  state: (List<Int>, heap::Heap<(Int, Int)>),
+) -> (List<Int>, heap::Heap<(Int, Int)>) {
+  let side = node % 4
+  let base = node - side
+  let r = node / 4 / size
+  let c = node / 4 % size
+  let row = list::get_or(at(inner, r, c, []), side, [])
+  let inside = state
+    |> relax(_, base, d + list::get_or(row, 0, far))
+    |> relax(_, base + 1, d + list::get_or(row, 1, far))
+    |> relax(_, base + 2, d + list::get_or(row, 2, far))
+    |> relax(_, base + 3, d + list::get_or(row, 3, far))
+  case side {
+    0 when r > 0 => relax(inside, base - size * 4 + 1, d + 1)
+    1 when r < size - 1 => relax(inside, base + size * 4, d + 1)
+    2 when c > 0 => relax(inside, base - 1, d + 1)
+    3 when c < size - 1 => relax(inside, base + 6, d + 1)
+    _ => inside
+  }
+}
+
+fn relax(
+  state: (List<Int>, heap::Heap<(Int, Int)>),
+  node: Int,
+  total: Int,
+) -> (List<Int>, heap::Heap<(Int, Int)>) {
+  let (dist, queue) = state
+  case total < list::get_or(dist, node, far) {
+    True => (list::set(dist, node, total), heap::push(queue, (total, node)))
+    False => (dist, queue)
+  }
+}
+
+fn entries(inner: List<List<Costs>>, size: Int, port: Int) -> List<(Int, Int)> {
+  guard port >= 4 else {
+    let (r, c) = middle(size, port)
+    [(id(size, r, c, port), 0)]
+  }
+  edge(size, port - 4)
+  |> list::flat_map(_, fn((r, c)) {
+    let block = at(inner, r, c, [])
+    list::map(list::range(0, 4), fn(to) { (id(size, r, c, to), cost(block, port, to)) })
+  })
+  |> list::filter(_, fn((_, weight)) { weight < far })
+}
+
+fn arrive(inner: List<List<Costs>>, size: Int, reached: List<Int>, from: Int, to: Int) -> Int {
+  guard to >= 4 else {
+    let (r, c) = middle(size, to)
+    list::get_or(reached, id(size, r, c, to), far)
+  }
+  edge(size, to - 4)
+  |> list::map(_, fn((r, c)) {
+    let block = at(inner, r, c, [])
+    let direct = case from >= 4 && list::contains(edge(size, from - 4), (r, c)) {
+      True => cost(block, from, to)
+      False => far
+    }
+    list::range(0, 4)
+    |> list::map(_, fn(side) {
+      list::get_or(reached, id(size, r, c, side), far) + cost(block, side, to)
+    })
+    |> list::fold(_, direct, int::min)
+  })
+  |> list::fold(_, far, int::min)
+}
+
+fn id(size: Int, r: Int, c: Int, side: Int) -> Int {
+  (r * size + c) * 4 + side
+}
+
+fn edge(size: Int, side: Int) -> List<(Int, Int)> {
+  list::map(list::range(0, size), fn(i) {
+    case side {
+      0 => (0, i)
+      1 => (size - 1, i)
+      2 => (i, 0)
+      _ => (i, size - 1)
+    }
+  })
+}
+
+fn middle(size: Int, side: Int) -> (Int, Int) {
+  list::get_or(edge(size, side), size / 2, (0, 0))
+}
+
+fn cost(costs: Costs, from: Int, to: Int) -> Int {
+  at(costs, from, to, far)
+}
+
+fn at<T>(rows: List<List<T>>, r: Int, c: Int, default: T) -> T {
+  list::get_or(list::get_or(rows, r, []), c, default)
+}
+
+fn main() -> Result<Nil, kit::Error> {
+  kit::run_one(12, part1)
+}
+
+// `cheby test --module aoc::day12` checks the part on the sample in
+// `inputs/day12.sample.txt`. Put the puzzle's answer for the sample here.
+
+test "part 1 on the sample" {
+  let assert Ok(sample) = kit::sample(12)
+  assert part1(sample) == 19_472_200
+}
